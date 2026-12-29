@@ -168,40 +168,55 @@ export const HARDWARE_REPLACEMENT_FEATURES: HardwareReplacementFeature[] = [
 
 export const WHY_COMPARISON_ROWS: ComparisonRow[] = [
   {
-    criterion: "Extra device to buy, charge & carry",
+    criterion: "Extra Hardware",
     nativeSound: "None — runs on the phone already in your pocket",
-    dedicatedHardware: "Separate pocket player, battery & transfer cable",
-    streamingApps: "None, but requires constant account & cloud connectivity",
+    dedicatedHardware:
+      "Separate pocket player, second battery, microSD card & USB cable",
+    streamingApps: "None, but tethered to cloud servers & active connectivity",
   },
   {
-    criterion: "Internet or cellular data required",
-    nativeSound: "Never — 100% offline local MP3 playback",
-    dedicatedHardware: "Never — offline flash/SD storage",
-    streamingApps: "Required for streaming, license checks & catalog sync",
+    criterion: "Cost",
+    nativeSound: "100% Free · MIT-licensed open source",
+    dedicatedHardware: "Upfront hardware & storage card purchase",
+    streamingApps: "Recurring monthly subscription or ad-funded free tier",
   },
   {
-    criterion: "Ads, upsells & algorithmic clutter",
-    nativeSound: "Zero ads, zero feeds, zero account prompts",
-    dedicatedHardware: "Zero ads, often dated small-screen firmware UI",
-    streamingApps: "Audio ads on free tiers, podcast/video bloat on paid tiers",
+    criterion: "Offline Local MP3s",
+    nativeSound:
+      "First-class — native device MP3 picker copied to persistent app storage",
+    dedicatedHardware: "Offline flash / SD storage via manual desktop USB sync",
+    streamingApps:
+      "Cloud catalog first; personal MP3s restricted or awkward to sync",
   },
   {
-    criterion: "Unreleased demos, mixes & personal MP3s",
-    nativeSound: "First-class — direct device import with ID3 extraction",
-    dedicatedHardware: "Supported via manual desktop USB transfer",
-    streamingApps: "Restricted, unplayable, or awkward local-file workarounds",
+    criterion: "Ads & Accounts",
+    nativeSound: "Zero audio ads, zero pop-ups, zero sign-in, zero telemetry",
+    dedicatedHardware: "Zero ads or accounts",
+    streamingApps:
+      "Mandatory account login; audio ads, podcast promos & upsell banners",
   },
   {
-    criterion: "Live queue gestures & visual theming",
-    nativeSound: "Drag-to-reorder, swipe-to-remove & 7 font-paired themes",
-    dedicatedHardware: "Basic rigid menus & single fixed system font",
-    streamingApps: "Locked brand UI; queue often hijacked by smart recommendations",
+    criterion: "Library Ownership",
+    nativeSound:
+      "MP3 files, extracted ID3 artwork & likes stay on device in SQLite",
+    dedicatedHardware: "Local files stored on internal flash or removable card",
+    streamingApps:
+      "Rented streams — albums delist, mixes change & offline cache expires",
   },
   {
-    criterion: "Cost & source transparency",
-    nativeSound: "100% free & MIT-licensed open source",
-    dedicatedHardware: "Upfront hardware purchase, closed firmware",
-    streamingApps: "Recurring monthly subscription or ad-supported tracking",
+    criterion: "Theme Customization",
+    nativeSound:
+      "7 global themes with custom bundled offline fonts persisted in SQLite",
+    dedicatedHardware: "Rigid single-font firmware interface",
+    streamingApps: "Locked corporate UI across every screen",
+  },
+  {
+    criterion: "Background & Queue Controls",
+    nativeSound:
+      "Lock-screen/background audio, non-repeating True Shuffle, Repeat All/One, drag-to-reorder & swipe-to-remove",
+    dedicatedHardware: "Physical transport buttons, basic static queue menus",
+    streamingApps:
+      "Background audio, queue frequently altered by smart recommendations",
   },
 ];
 

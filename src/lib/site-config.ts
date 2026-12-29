@@ -11,6 +11,7 @@ export const SITE_CONFIG = {
   description:
     "Native Sound replaces the need for a dedicated pocket MP3 player by turning the phone you already carry into a 100% offline, ad-free local MP3 player with 7 curated themes, SQLite persistence, and tactile queue controls.",
   repoUrl: "https://github.com/PrithviPathania/Native-Sound",
+  releasesUrl: "https://github.com/PrithviPathania/Native-Sound/releases",
   repoOwner: "PrithviPathania",
   repoName: "Native-Sound",
   licenseUrl: "https://github.com/PrithviPathania/Native-Sound/blob/main/LICENSE",
