@@ -5,22 +5,26 @@ import Image from "next/image";
 import {
   AnimatePresence,
   motion,
+  useMotionValue,
   useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
 } from "motion/react";
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import { MP3_SHOWCASE_FEATURES } from "@/lib/features";
 import { SITE_CONFIG } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 import { Reveal } from "@/components/motion/Reveal";
 
+type CordControlMode = "scroll" | "coiled" | "unwrapped";
+
 export function Mp3UnwrapShowcase() {
-  const sectionRef = React.useRef<HTMLElement | null>(null);
+  const stageRef = React.useRef<HTMLDivElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [autoCycle, setAutoCycle] = React.useState(false);
+  const [cordMode, setCordMode] = React.useState<CordControlMode>("scroll");
 
   const activeFeature = MP3_SHOWCASE_FEATURES[activeIndex];
   const total = MP3_SHOWCASE_FEATURES.length;
@@ -46,60 +50,97 @@ export function Mp3UnwrapShowcase() {
     return () => window.clearInterval(id);
   }, [autoCycle, total]);
 
-  // Scroll-linked wired earbuds unwrapping choreography
+  // Bind scroll directly to the MP3 stage itself so mobile stacked layout unwraps while on screen
   const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start 85%", "end 30%"],
+    target: stageRef,
+    offset: ["start 92%", "end 34%"],
   });
 
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 120,
-    damping: 26,
-    mass: 0.5,
+  // Unified driver MotionValue so both scroll-sync and mobile tap-to-unwrap animate identically
+  const targetProgress = useMotionValue(0);
+
+  React.useEffect(() => {
+    if (prefersReducedMotion) {
+      targetProgress.set(1);
+      return;
+    }
+    if (cordMode === "coiled") {
+      targetProgress.set(0);
+      return;
+    }
+    if (cordMode === "unwrapped") {
+      targetProgress.set(1);
+      return;
+    }
+
+    targetProgress.set(scrollYProgress.get());
+    return scrollYProgress.on("change", (latest) => {
+      targetProgress.set(latest);
+    });
+  }, [cordMode, prefersReducedMotion, scrollYProgress, targetProgress]);
+
+  const smoothProgress = useSpring(targetProgress, {
+    stiffness: 110,
+    damping: 22,
+    mass: 0.55,
   });
 
-  // Coiled loops around the MP3 player unwind & fade out as scroll progresses
-  const coilPathLength = useTransform(smoothProgress, [0.05, 0.45], [1, 0]);
-  const coilOpacity = useTransform(smoothProgress, [0.05, 0.4, 0.48], [0.95, 0.5, 0]);
+  // Coiled loops around the MP3 player unwind & fade out smoothly
+  const coilPathLength = useTransform(smoothProgress, [0.02, 0.38], [1, 0]);
+  const coilOpacity = useTransform(
+    smoothProgress,
+    [0.02, 0.34, 0.42],
+    [0.95, 0.5, 0]
+  );
 
   // Main 3.5mm cord unspools from top audio jack out to the Y-splitter arc
   const mainCordLength = useTransform(
     smoothProgress,
-    [0.08, 0.58],
+    [0.04, 0.5],
     prefersReducedMotion ? [1, 1] : [0.14, 1]
   );
   const splitterOpacity = useTransform(
     smoothProgress,
-    [0.42, 0.56],
+    [0.36, 0.5],
     prefersReducedMotion ? [1, 1] : [0, 1]
   );
 
-  // Left & Right Y-split earbud leads unspool after the splitter arrives
+  // Left & Right Y-split earbud leads unspool right after the splitter arrives
   const branchCordLength = useTransform(
     smoothProgress,
-    [0.5, 0.82],
+    [0.44, 0.74],
     prefersReducedMotion ? [1, 1] : [0, 1]
   );
   const earbudsOpacity = useTransform(
     smoothProgress,
-    [0.64, 0.84],
+    [0.54, 0.76],
     prefersReducedMotion ? [1, 1] : [0, 1]
   );
   const earbudsLiftY = useTransform(
     smoothProgress,
-    [0.64, 0.86],
-    prefersReducedMotion ? [0, 0] : [14, 0]
+    [0.54, 0.78],
+    prefersReducedMotion ? [0, 0] : [16, 0]
   );
+
+  const handleToggleCordDemo = () => {
+    setCordMode((prev) => {
+      if (prev === "scroll") return "coiled";
+      if (prev === "coiled") return "unwrapped";
+      return "coiled";
+    });
+  };
 
   return (
     <section
-      ref={sectionRef}
       id="features"
       className="border-b border-outline bg-surface px-gutter-lg py-section-sm overflow-x-clip lg:px-section-sm lg:py-section-lg"
     >
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-section-sm lg:grid-cols-12">
         {/* Left / Center Stage: Pocket MP3 Player + Scroll-Unwrapping Wired Earbuds */}
-        <div className="flex flex-col items-center justify-center lg:col-span-6">
+        <div
+          ref={stageRef}
+          className="flex flex-col items-center justify-center lg:col-span-6"
+        >
           <div className="relative mx-auto aspect-[560/600] w-full max-w-[470px] select-none">
             {/* Layer 1: Background SVG (3.5mm Jack, Coiled Back Loops, Unspooled Cord & Wired Earbuds) */}
             <svg
@@ -121,7 +162,6 @@ export function Mp3UnwrapShowcase() {
 
               {/* 3.5mm Top Audio Plug & Machined Jack Collar at (196, 74..108) */}
               <g>
-                {/* Plug metal tip/ring/sleeve */}
                 <rect
                   x="193"
                   y="62"
@@ -130,9 +170,22 @@ export function Mp3UnwrapShowcase() {
                   rx="2"
                   fill="#FFFFFF"
                 />
-                <line x1="193" y1="68" x2="199" y2="68" stroke="#000000" strokeWidth="1.5" />
-                <line x1="193" y1="73" x2="199" y2="73" stroke="#000000" strokeWidth="1.5" />
-                {/* Strain relief boot */}
+                <line
+                  x1="193"
+                  y1="68"
+                  x2="199"
+                  y2="68"
+                  stroke="#000000"
+                  strokeWidth="1.5"
+                />
+                <line
+                  x1="193"
+                  y1="73"
+                  x2="199"
+                  y2="73"
+                  stroke="#000000"
+                  strokeWidth="1.5"
+                />
                 <rect
                   x="189"
                   y="76"
@@ -143,7 +196,6 @@ export function Mp3UnwrapShowcase() {
                   stroke="#FFFFFF"
                   strokeWidth="1.5"
                 />
-                {/* Chassis jack collar */}
                 <rect
                   x="185"
                   y="98"
@@ -225,7 +277,6 @@ export function Mp3UnwrapShowcase() {
               >
                 {/* Left Earbud (L) at (386, 432) */}
                 <g transform="translate(386, 432)">
-                  {/* Stem */}
                   <rect
                     x="-4"
                     y="0"
@@ -234,14 +285,12 @@ export function Mp3UnwrapShowcase() {
                     rx="4"
                     fill="#FFFFFF"
                   />
-                  {/* Acoustic Housing */}
                   <path
                     d="M -4 12 C -26 10, -32 34, -10 38 C 2 40, 8 30, 4 18 Z"
                     fill="#121212"
                     stroke="#FFFFFF"
                     strokeWidth="2"
                   />
-                  {/* Speaker Grille Mesh Oval */}
                   <ellipse
                     cx="-15"
                     cy="25"
@@ -251,7 +300,6 @@ export function Mp3UnwrapShowcase() {
                     stroke="#8E8E93"
                     strokeWidth="1.2"
                   />
-                  {/* L Indicator */}
                   <text
                     x="0"
                     y="45"
@@ -267,7 +315,6 @@ export function Mp3UnwrapShowcase() {
 
                 {/* Right Earbud (R) at (494, 410) */}
                 <g transform="translate(494, 410)">
-                  {/* Stem */}
                   <rect
                     x="-4"
                     y="0"
@@ -276,14 +323,12 @@ export function Mp3UnwrapShowcase() {
                     rx="4"
                     fill="#FFFFFF"
                   />
-                  {/* Acoustic Housing (facing inward) */}
                   <path
                     d="M 4 12 C 26 10, 32 34, 10 38 C -2 40, -8 30, -4 18 Z"
                     fill="#121212"
                     stroke="#FFFFFF"
                     strokeWidth="2"
                   />
-                  {/* Speaker Grille Mesh Oval */}
                   <ellipse
                     cx="15"
                     cy="25"
@@ -293,7 +338,6 @@ export function Mp3UnwrapShowcase() {
                     stroke="#8E8E93"
                     strokeWidth="1.2"
                   />
-                  {/* R Indicator */}
                   <text
                     x="0"
                     y="45"
@@ -309,7 +353,7 @@ export function Mp3UnwrapShowcase() {
               </motion.g>
             </svg>
 
-            {/* Layer 2: Matte-Black Pocket MP3 Player Chassis (x:86..314 => left 15.35%, width 40.71%; y:108..516 => top 18%, height 68%) */}
+            {/* Layer 2: Matte-Black Pocket MP3 Player Chassis */}
             <div
               style={{
                 left: "15.35%",
@@ -319,7 +363,7 @@ export function Mp3UnwrapShowcase() {
               }}
               className="absolute z-10 flex flex-col justify-between rounded-[24px] border border-outline-variant bg-surface-container p-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.9)] xs:p-3 sm:rounded-[28px] sm:p-3.5"
             >
-              {/* Top Bezel Header: Brand Mark & Offline Indicator */}
+              {/* Top Bezel Header */}
               <div className="flex items-center justify-between px-1 pb-1">
                 <div className="flex items-center gap-1.5">
                   <Image
@@ -338,7 +382,7 @@ export function Mp3UnwrapShowcase() {
                 </span>
               </div>
 
-              {/* Recessed Top Display Screen Swapping Real Native Sound Screenshots */}
+              {/* Recessed Top Display Screen */}
               <div className="relative h-[53%] w-full overflow-hidden rounded-[12px] border border-outline bg-surface-screen sm:rounded-[14px]">
                 <AnimatePresence mode="wait">
                   <motion.div
@@ -346,13 +390,13 @@ export function Mp3UnwrapShowcase() {
                     initial={
                       prefersReducedMotion
                         ? { opacity: 1 }
-                        : { opacity: 0, scale: 0.98 }
+                        : { opacity: 0, scale: 0.96 }
                     }
                     animate={{ opacity: 1, scale: 1 }}
                     exit={
                       prefersReducedMotion
                         ? { opacity: 0 }
-                        : { opacity: 0, scale: 1.01 }
+                        : { opacity: 0, scale: 1.02 }
                     }
                     transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                     className="relative h-full w-full"
@@ -364,7 +408,6 @@ export function Mp3UnwrapShowcase() {
                       sizes="220px"
                       className="object-cover object-top"
                     />
-                    {/* Crisp monochrome bottom screen HUD bar */}
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-surface via-surface/90 to-transparent px-2 pb-1.5 pt-4">
                       <p className="truncate font-mono text-[8px] uppercase tracking-wider text-on-surface xs:text-[9px]">
                         {activeFeature.screenLabel}
@@ -381,17 +424,15 @@ export function Mp3UnwrapShowcase() {
                   aria-label="Pocket MP3 player click wheel controls"
                   className="relative aspect-square h-[88%] max-h-[144px] rounded-full border border-outline-variant bg-surface-container-high shadow-inner"
                 >
-                  {/* Top: MENU */}
                   <button
                     type="button"
                     onClick={handleMenuPress}
                     aria-label="Menu: advance feature preview"
-                    className="absolute left-1/2 top-1.5 -translate-x-1/2 rounded px-1.5 py-0.5 font-label text-[8px] font-semibold uppercase tracking-[1.4px] text-on-surface-variant transition-colors duration-invert-hover hover:text-on-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:text-[9px]"
+                    className="absolute left-1/2 top-1.5 -translate-x-1/2 rounded px-1.5 py-0.5 font-label text-[8px] font-semibold uppercase tracking-[1.4px] text-on-surface-variant transition-colors duration-invert-hover active:scale-95 hover:text-on-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:text-[9px]"
                   >
                     MENU
                   </button>
 
-                  {/* Left: Previous Feature */}
                   <button
                     type="button"
                     onClick={() => {
@@ -399,12 +440,11 @@ export function Mp3UnwrapShowcase() {
                       stepPrev();
                     }}
                     aria-label="Previous feature"
-                    className="absolute left-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-on-surface-variant transition-colors duration-invert-hover hover:text-on-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="absolute left-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-on-surface-variant transition-colors duration-invert-hover active:scale-90 hover:text-on-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     <SkipBack className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   </button>
 
-                  {/* Right: Next Feature */}
                   <button
                     type="button"
                     onClick={() => {
@@ -412,12 +452,11 @@ export function Mp3UnwrapShowcase() {
                       stepNext();
                     }}
                     aria-label="Next feature"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-on-surface-variant transition-colors duration-invert-hover hover:text-on-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-on-surface-variant transition-colors duration-invert-hover active:scale-90 hover:text-on-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     <SkipForward className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   </button>
 
-                  {/* Bottom: Play / Pause Auto-Cycle */}
                   <button
                     type="button"
                     onClick={() => setAutoCycle((prev) => !prev)}
@@ -427,7 +466,7 @@ export function Mp3UnwrapShowcase() {
                         : "Auto-cycle through features"
                     }
                     aria-pressed={autoCycle}
-                    className="absolute bottom-1.5 left-1/2 -translate-x-1/2 rounded p-1 text-on-surface-variant transition-colors duration-invert-hover hover:text-on-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="absolute bottom-1.5 left-1/2 -translate-x-1/2 rounded p-1 text-on-surface-variant transition-colors duration-invert-hover active:scale-90 hover:text-on-surface focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     {autoCycle ? (
                       <Pause className="h-3 w-3 text-on-surface sm:h-3.5 sm:w-3.5" />
@@ -436,9 +475,9 @@ export function Mp3UnwrapShowcase() {
                     )}
                   </button>
 
-                  {/* Center Tactile Select Button */}
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
                     onClick={stepNext}
                     aria-label="Select next MP3 player feature"
                     className="absolute left-1/2 top-1/2 flex h-[38%] w-[38%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-outline-variant bg-surface transition-colors duration-invert-hover hover:border-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -450,12 +489,12 @@ export function Mp3UnwrapShowcase() {
                       height={18}
                       className="h-4 w-4 object-contain opacity-90"
                     />
-                  </button>
+                  </motion.button>
                 </div>
               </div>
             </div>
 
-            {/* Layer 3: Foreground Coiled Cable Loops crossing OVER the chassis (unwinds to 0 on scroll) */}
+            {/* Layer 3: Foreground Coiled Cable Loops crossing OVER the chassis */}
             {!prefersReducedMotion && (
               <svg
                 viewBox="0 0 560 600"
@@ -483,11 +522,31 @@ export function Mp3UnwrapShowcase() {
             )}
           </div>
 
-          {/* Interactive Stage Helper Caption */}
-          <div className="mt-gutter-sm flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-mono text-mono-sm text-on-surface-variant">
-            <span>CLICK-WHEEL INTERACTIVE</span>
-            <span aria-hidden="true">·</span>
-            <span>SCROLL UNWRAPS 3.5MM EARBUDS</span>
+          {/* Interactive Stage Controls (Scroll-synced + Mobile Tap Replay) */}
+          <div className="mt-gutter-md flex flex-wrap items-center justify-center gap-2 text-center font-mono text-mono-sm text-on-surface-variant">
+            {!prefersReducedMotion && (
+              <button
+                type="button"
+                onClick={handleToggleCordDemo}
+                className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container px-3 py-1 text-on-surface transition-colors duration-invert-hover hover:bg-surface-inverted hover:text-on-surface-inverted"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>
+                  {cordMode === "coiled"
+                    ? "Unwrap 3.5mm Earbuds"
+                    : "Coil / Replay Earbuds"}
+                </span>
+              </button>
+            )}
+            {cordMode !== "scroll" && !prefersReducedMotion && (
+              <button
+                type="button"
+                onClick={() => setCordMode("scroll")}
+                className="underline-offset-4 hover:text-on-surface hover:underline"
+              >
+                Resume scroll sync
+              </button>
+            )}
           </div>
         </div>
 

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   motion,
+  useMotionValue,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -17,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { DeviceFrame } from "@/components/ui/DeviceFrame";
 import { Reveal } from "@/components/motion/Reveal";
+import { Stagger, StaggerItem } from "@/components/motion/Stagger";
 import { WaveformTimeline } from "@/components/sections/WaveformTimeline";
 
 type FlipOverride = "scroll" | "hardware" | "phone";
@@ -26,40 +28,54 @@ export function PlaybackShowcase() {
   const [activeTabIdx, setActiveTabIdx] = React.useState(0);
   const [flipOverride, setFlipOverride] = React.useState<FlipOverride>("scroll");
 
-  const flipStageRef = React.useRef<HTMLDivElement | null>(null);
+  // Bind scroll directly to the 3D flip card itself (not the tall stacked section!)
+  const flipCardRef = React.useRef<HTMLDivElement | null>(null);
   const { scrollYProgress } = useScroll({
-    target: flipStageRef,
-    offset: ["start 80%", "center 45%"],
+    target: flipCardRef,
+    offset: ["start 88%", "center 42%"],
   });
 
-  const smoothFlipProgress = useSpring(scrollYProgress, {
+  // Single unified MotionValue driving both scroll-sync and manual tap-to-flip (no style vs animate conflict!)
+  const flipProgress = useMotionValue(0);
+
+  React.useEffect(() => {
+    if (prefersReducedMotion) {
+      flipProgress.set(flipOverride === "hardware" ? 0 : 1);
+      return;
+    }
+    if (flipOverride === "hardware") {
+      flipProgress.set(0);
+      return;
+    }
+    if (flipOverride === "phone") {
+      flipProgress.set(1);
+      return;
+    }
+
+    flipProgress.set(scrollYProgress.get());
+    return scrollYProgress.on("change", (latest) => {
+      flipProgress.set(latest);
+    });
+  }, [flipOverride, prefersReducedMotion, scrollYProgress, flipProgress]);
+
+  const smoothFlipProgress = useSpring(flipProgress, {
     stiffness: 110,
-    damping: 24,
+    damping: 22,
     mass: 0.6,
   });
 
-  const scrollRotateY = useTransform(smoothFlipProgress, [0.05, 0.9], [0, 180]);
+  const rotateY = useTransform(smoothFlipProgress, [0.05, 0.92], [0, 180]);
 
   const activeHighlight = PLAYBACK_HIGHLIGHTS[activeTabIdx];
 
-  // Manual toggle cycles cleanly for keyboard, touch, or reduced-motion inspection
   const handleManualFlip = () => {
     setFlipOverride((prev) => {
       if (prev === "scroll") {
-        return prefersReducedMotion ? "hardware" : "hardware";
+        return smoothFlipProgress.get() > 0.5 ? "hardware" : "phone";
       }
       return prev === "hardware" ? "phone" : "hardware";
     });
   };
-
-  const staticAngle =
-    flipOverride === "hardware"
-      ? 0
-      : flipOverride === "phone"
-      ? 180
-      : prefersReducedMotion
-      ? 180
-      : null;
 
   return (
     <section
@@ -135,31 +151,29 @@ export function PlaybackShowcase() {
           </div>
         </div>
 
-        {/* PART 2: One Less Device to Carry — Scroll-Triggered 3D Y-Axis Hardware -> Phone Flip */}
-        <div
-          ref={flipStageRef}
-          className="rounded-md border border-outline bg-surface p-gutter-lg sm:p-gutter-xl lg:p-section-sm"
-        >
+        {/* PART 2: One Less Device to Carry — Scroll & Tap-Triggered 3D Y-Axis Hardware -> Phone Flip */}
+        <div className="rounded-md border border-outline bg-surface p-gutter-lg sm:p-gutter-xl lg:p-section-sm">
           <div className="grid grid-cols-1 items-center gap-section-sm lg:grid-cols-12">
             {/* Left Stage: 3D Y-Axis Flip Card (Standalone MP3 Schematic -> Native Sound iPhone) */}
-            <div className="flex flex-col items-center gap-gutter-md lg:col-span-5">
-              <div className="perspective-1200 w-full max-w-[230px] sm:max-w-[254px]">
+            <div
+              ref={flipCardRef}
+              className="flex flex-col items-center gap-gutter-md lg:col-span-5"
+            >
+              <button
+                type="button"
+                onClick={handleManualFlip}
+                aria-label="Flip between standalone MP3 player schematic and Native Sound on your phone"
+                className="perspective-1200 block w-full max-w-[230px] cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-surface sm:max-w-[254px] rounded-[28px] sm:rounded-device"
+              >
                 <motion.div
-                  style={{
-                    rotateY:
-                      staticAngle !== null ? staticAngle : scrollRotateY,
-                  }}
-                  animate={
-                    staticAngle !== null ? { rotateY: staticAngle } : undefined
-                  }
-                  transition={{
-                    duration: 0.65,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
+                  style={{ rotateY }}
                   className="preserve-3d relative aspect-[9/19.5] w-full"
                 >
-                  {/* FRONT FACE (0deg): Standalone Dedicated Pocket MP3 Hardware Schematic */}
-                  <div className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-[28px] border border-dashed border-outline-variant bg-surface-container p-gutter-md sm:rounded-device sm:p-gutter-lg">
+                  {/* FRONT FACE (0deg + translateZ(1px) for crisp iOS WebKit compositing) */}
+                  <div
+                    style={{ transform: "rotateY(0deg) translateZ(1px)" }}
+                    className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-[28px] border border-dashed border-outline-variant bg-surface-container p-gutter-md sm:rounded-device sm:p-gutter-lg"
+                  >
                     <div className="flex items-center justify-between border-b border-outline pb-2">
                       <span className="font-mono text-[10px] uppercase text-on-surface-variant">
                         SEPARATE MP3 UNIT
@@ -169,7 +183,6 @@ export function PlaybackShowcase() {
                       </span>
                     </div>
 
-                    {/* Monochrome Hardware LCD Schematic */}
                     <div className="my-2 flex h-[38%] flex-col justify-between rounded-md border border-outline-variant bg-surface-screen p-3">
                       <div className="flex items-center justify-between font-mono text-[9px] text-on-surface-variant">
                         <span>SD_SLOT</span>
@@ -186,7 +199,6 @@ export function PlaybackShowcase() {
                       <div className="h-1 w-full rounded-full bg-outline" />
                     </div>
 
-                    {/* Monochrome Mechanical Wheel Schematic */}
                     <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border border-dashed border-outline-variant bg-surface sm:h-28 sm:w-28">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full border border-outline-variant font-mono text-[9px] text-on-surface-variant">
                         HW
@@ -194,13 +206,13 @@ export function PlaybackShowcase() {
                     </div>
 
                     <div className="border-t border-outline pt-2 text-center font-mono text-[10px] uppercase text-on-surface-variant">
-                      SCROLL TO FLIP INTO YOUR PHONE →
+                      SCROLL OR TAP TO FLIP →
                     </div>
                   </div>
 
-                  {/* BACK FACE (180deg): Native Sound Running on Your Phone */}
+                  {/* BACK FACE (180deg + translateZ(1px) for crisp iOS WebKit compositing) */}
                   <div
-                    style={{ transform: "rotateY(180deg)" }}
+                    style={{ transform: "rotateY(180deg) translateZ(1px)" }}
                     className="backface-hidden absolute inset-0"
                   >
                     <DeviceFrame
@@ -211,7 +223,7 @@ export function PlaybackShowcase() {
                     />
                   </div>
                 </motion.div>
-              </div>
+              </button>
 
               {/* Interactive Flip Control Pill */}
               <div className="flex flex-wrap items-center justify-center gap-2">
@@ -258,24 +270,23 @@ export function PlaybackShowcase() {
                 </p>
               </Reveal>
 
-              <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
+              <Stagger className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
                 {HARDWARE_REPLACEMENT_FEATURES.map((feat) => (
-                  <article
-                    key={feat.code}
-                    className="flex flex-col gap-gutter-xs rounded-md border border-outline bg-surface-container p-gutter-lg"
-                  >
-                    <span className="font-mono text-mono-sm text-on-surface-variant">
-                      {feat.code}
-                    </span>
-                    <h4 className="font-title text-title-md text-on-surface">
-                      {feat.title}
-                    </h4>
-                    <p className="font-body text-body-md text-on-surface-variant text-pretty">
-                      {feat.description}
-                    </p>
-                  </article>
+                  <StaggerItem key={feat.code}>
+                    <article className="flex h-full flex-col gap-gutter-xs rounded-md border border-outline bg-surface-container p-gutter-lg">
+                      <span className="font-mono text-mono-sm text-on-surface-variant">
+                        {feat.code}
+                      </span>
+                      <h4 className="font-title text-title-md text-on-surface">
+                        {feat.title}
+                      </h4>
+                      <p className="font-body text-body-md text-on-surface-variant text-pretty">
+                        {feat.description}
+                      </p>
+                    </article>
+                  </StaggerItem>
                 ))}
-              </div>
+              </Stagger>
 
               <div className="pt-gutter-xs">
                 <Link
