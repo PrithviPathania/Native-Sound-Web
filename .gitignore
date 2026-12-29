@@ -46,3 +46,6 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# local design blueprint mockups
+/stitch_native_sound_editorial_ui/
