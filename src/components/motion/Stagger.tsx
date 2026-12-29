@@ -4,6 +4,8 @@ import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 
+const StaggerDelayContext = React.createContext<number>(0);
+
 export interface StaggerProps {
   children: React.ReactNode;
   className?: string;
@@ -14,55 +16,44 @@ export interface StaggerProps {
 export function Stagger({
   children,
   className,
-  staggerChildren = 0.08,
-  delayChildren = 0.04,
+  staggerChildren = 0.06,
+  delayChildren = 0.02,
 }: StaggerProps) {
-  const prefersReducedMotion = useReducedMotion();
-
   return (
-    <motion.div
-      initial={prefersReducedMotion ? "visible" : "hidden"}
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.12 }}
-      variants={{
-        hidden: {},
-        visible: {
-          transition: {
-            staggerChildren: prefersReducedMotion ? 0 : staggerChildren,
-            delayChildren: prefersReducedMotion ? 0 : delayChildren,
-          },
-        },
-      }}
-      className={cn(className)}
-    >
-      {children}
-    </motion.div>
+    <div className={cn(className)}>
+      {React.Children.map(children, (child, idx) => {
+        const delay = delayChildren + (idx % 4) * staggerChildren;
+        return (
+          <StaggerDelayContext.Provider value={delay}>
+            {child}
+          </StaggerDelayContext.Provider>
+        );
+      })}
+    </div>
   );
 }
 
 export function StaggerItem({
   children,
   className,
-  y = 16,
+  y = 20,
 }: {
   children: React.ReactNode;
   className?: string;
   y?: number;
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const staggerDelay = React.useContext(StaggerDelayContext);
 
   return (
     <motion.div
-      variants={{
-        hidden: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y },
-        visible: {
-          opacity: 1,
-          y: 0,
-          transition: {
-            duration: 0.5,
-            ease: [0.22, 1, 0.36, 1],
-          },
-        },
+      initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: "some", margin: "0px 0px -28px 0px" }}
+      transition={{
+        duration: 0.52,
+        delay: prefersReducedMotion ? 0 : staggerDelay,
+        ease: [0.22, 1, 0.36, 1],
       }}
       className={cn(className)}
     >

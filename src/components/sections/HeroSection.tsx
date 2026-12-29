@@ -16,7 +16,7 @@ import { useFinePointer } from "@/components/motion/MotionProvider";
 import { SITE_CONFIG } from "@/lib/site-config";
 
 export function HeroSection() {
-  const sectionRef = React.useRef<HTMLElement | null>(null);
+  const heroStageRef = React.useRef<HTMLDivElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const hasFinePointer = useFinePointer();
 
@@ -31,26 +31,37 @@ export function HeroSection() {
   const backPointerX = useTransform(smoothX, [-0.5, 0.5], [10, -10]);
   const backPointerY = useTransform(smoothY, [-0.5, 0.5], [8, -8]);
 
-  // Vertical scroll parallax + subtle sticker rotation
+  // Vertical scroll parallax bound specifically to the dark hero stage (works identically on mobile & desktop)
   const { scrollYProgress } = useScroll({
-    target: sectionRef,
+    target: heroStageRef,
     offset: ["start start", "end start"],
   });
 
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 160,
+    damping: 28,
+    mass: 0.4,
+  });
+
   const frontScrollY = useTransform(
-    scrollYProgress,
+    smoothScroll,
     [0, 1],
-    prefersReducedMotion ? [0, 0] : [0, -22]
+    prefersReducedMotion ? [0, 0] : [0, -40]
   );
   const backScrollY = useTransform(
-    scrollYProgress,
+    smoothScroll,
     [0, 1],
-    prefersReducedMotion ? [0, 0] : [0, 24]
+    prefersReducedMotion ? [0, 0] : [0, 36]
+  );
+  const backScrollRotate = useTransform(
+    smoothScroll,
+    [0, 1],
+    prefersReducedMotion ? [0, 0] : [0, 5]
   );
   const stickerRotate = useTransform(
-    scrollYProgress,
+    smoothScroll,
     [0, 1],
-    prefersReducedMotion ? [-12, -12] : [-12, 8]
+    prefersReducedMotion ? [-12, -12] : [-12, 22]
   );
 
   const handlePointerMove = React.useCallback(
@@ -71,12 +82,12 @@ export function HeroSection() {
 
   return (
     <section
-      ref={sectionRef}
       id="hero"
       className="grid min-h-[100svh] grid-cols-1 border-b border-outline bg-surface overflow-x-clip lg:grid-cols-12"
     >
       {/* Left / Center Dark Stage (#000000) */}
       <div
+        ref={heroStageRef}
         onMouseMove={handlePointerMove}
         onMouseLeave={handlePointerLeave}
         className="relative flex flex-col justify-between overflow-hidden bg-surface p-gutter-lg sm:p-gutter-xl lg:col-span-8 lg:p-section-sm"
@@ -86,7 +97,9 @@ export function HeroSection() {
           <div className="relative z-20 flex items-start justify-between gap-gutter-md sm:items-center">
             <div className="min-w-0">
               <motion.span
-                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+                initial={
+                  prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }
+                }
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                 className="mb-gutter-xs block font-mono text-mono-sm uppercase text-on-surface-variant"
@@ -96,7 +109,9 @@ export function HeroSection() {
               <h1 className="font-display text-display-xl-mobile text-on-surface sm:text-[52px] sm:leading-[56px] lg:text-display-xl">
                 <motion.span
                   initial={
-                    prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18 }
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 0, y: 20 }
                   }
                   animate={{ opacity: 1, y: 0 }}
                   transition={{
@@ -104,13 +119,15 @@ export function HeroSection() {
                     delay: 0.05,
                     ease: [0.22, 1, 0.36, 1],
                   }}
-                  className="inline-block mr-3"
+                  className="mr-3 inline-block"
                 >
                   Native
                 </motion.span>
                 <motion.span
                   initial={
-                    prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18 }
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 0, y: 20 }
                   }
                   animate={{ opacity: 1, y: 0 }}
                   transition={{
@@ -125,19 +142,31 @@ export function HeroSection() {
               </h1>
             </div>
 
-            {/* Scroll & Hover-Responsive Monochrome Circular Sticker */}
-            <motion.div
-              style={{ rotate: stickerRotate }}
-              whileHover={prefersReducedMotion ? undefined : { rotate: 0, scale: 1.05 }}
-              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="flex h-20 w-20 shrink-0 select-none flex-col items-center justify-center rounded-full border border-outline bg-surface-inverted p-1.5 text-center text-on-surface-inverted sm:h-24 sm:w-24 sm:p-gutter-sm lg:h-28 lg:w-28"
-            >
-              <span className="font-headline text-[11px] font-semibold leading-tight sm:text-body-md">
-                100% Offline
-              </span>
-              <span className="mt-1 border-t border-on-surface-inverted pt-1 font-label text-[9px] uppercase tracking-[1.2px] sm:text-label-sm">
-                ZERO ADS
-              </span>
+            {/* Scroll, Hover & Tap-Responsive Monochrome Circular Sticker */}
+            <motion.div style={{ rotate: stickerRotate }} className="shrink-0">
+              <motion.div
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 1, scale: 1 }
+                    : { opacity: 0, scale: 0.85 }
+                }
+                animate={{ opacity: 1, scale: 1 }}
+                whileHover={
+                  prefersReducedMotion ? undefined : { rotate: 12, scale: 1.05 }
+                }
+                whileTap={
+                  prefersReducedMotion ? undefined : { rotate: 12, scale: 0.94 }
+                }
+                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                className="flex h-20 w-20 select-none flex-col items-center justify-center rounded-full border border-outline bg-surface-inverted p-1.5 text-center text-on-surface-inverted sm:h-24 sm:w-24 sm:p-gutter-sm lg:h-28 lg:w-28"
+              >
+                <span className="font-headline text-[11px] font-semibold leading-tight sm:text-body-md">
+                  100% Offline
+                </span>
+                <span className="mt-1 border-t border-on-surface-inverted pt-1 font-label text-[9px] uppercase tracking-[1.2px] sm:text-label-sm">
+                  ZERO ADS
+                </span>
+              </motion.div>
             </motion.div>
           </div>
 
@@ -149,70 +178,112 @@ export function HeroSection() {
               className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-outline/50"
             />
 
-            {/* Back Tilted Phone: Full-Screen Player Modal */}
-            <motion.div
-              initial={
-                prefersReducedMotion
-                  ? { opacity: 1 }
-                  : { opacity: 0, y: 28, rotate: 6 }
-              }
-              animate={{ opacity: 1, y: 0, rotate: 6 }}
-              transition={{
-                duration: 0.65,
-                delay: 0.18,
-                ease: [0.16, 1, 0.3, 1],
-              }}
-              style={{
-                x: hasFinePointer && !prefersReducedMotion ? backPointerX : 0,
-                y: backScrollY,
-              }}
-              className="relative z-10 w-[142px] translate-x-9 translate-y-4 rotate-6 xs:w-[168px] xs:translate-x-12 sm:w-[220px] sm:translate-x-20 sm:translate-y-6 xl:w-[242px] xl:translate-x-24"
-            >
+            {/* Back Tilted Phone: Outer Layout Position -> Middle Scroll Parallax -> Inner Entrance/Ambient */}
+            <div className="relative z-10 w-[142px] translate-x-9 translate-y-4 rotate-6 xs:w-[168px] xs:translate-x-12 sm:w-[220px] sm:translate-x-20 sm:translate-y-6 xl:w-[242px] xl:translate-x-24">
               <motion.div
-                style={{
-                  y: hasFinePointer && !prefersReducedMotion ? backPointerY : 0,
-                }}
+                style={{ y: backScrollY, rotate: backScrollRotate }}
               >
-                <DeviceFrame
-                  src="/images/screenshots/pages/player-modal.png"
-                  alt="Native Sound Full-Screen Player Modal"
-                  priority
-                  sizes="(max-width: 375px) 145px, (max-width: 640px) 170px, 245px"
-                />
+                <motion.div
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 0, y: 28 }
+                  }
+                  animate={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : !hasFinePointer
+                      ? { opacity: 1, y: [0, -7, 0] }
+                      : { opacity: 1, y: 0 }
+                  }
+                  transition={
+                    !hasFinePointer && !prefersReducedMotion
+                      ? {
+                          opacity: { duration: 0.65, delay: 0.16 },
+                          y: {
+                            duration: 4.8,
+                            delay: 0.7,
+                            repeat: Infinity,
+                            ease: "easeInOut",
+                          },
+                        }
+                      : {
+                          duration: 0.65,
+                          delay: 0.16,
+                          ease: [0.16, 1, 0.3, 1],
+                        }
+                  }
+                >
+                  <motion.div
+                    style={
+                      hasFinePointer && !prefersReducedMotion
+                        ? { x: backPointerX, y: backPointerY }
+                        : undefined
+                    }
+                  >
+                    <DeviceFrame
+                      src="/images/screenshots/pages/player-modal.png"
+                      alt="Native Sound Full-Screen Player Modal"
+                      priority
+                      sizes="(max-width: 375px) 145px, (max-width: 640px) 170px, 245px"
+                    />
+                  </motion.div>
+                </motion.div>
               </motion.div>
-            </motion.div>
+            </div>
 
-            {/* Front Upright Phone: Classic Library with Tracks */}
-            <motion.div
-              initial={
-                prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 24 }
-              }
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.65,
-                delay: 0.1,
-                ease: [0.16, 1, 0.3, 1],
-              }}
-              style={{
-                x: hasFinePointer && !prefersReducedMotion ? frontPointerX : 0,
-                y: frontScrollY,
-              }}
-              className="relative z-20 -ml-[136px] w-[154px] -translate-x-6 -translate-y-2 xs:-ml-[160px] xs:w-[182px] xs:-translate-x-8 sm:-ml-[210px] sm:w-[236px] sm:-translate-x-16 xl:-ml-[232px] xl:w-[260px] xl:-translate-x-20"
-            >
-              <motion.div
-                style={{
-                  y: hasFinePointer && !prefersReducedMotion ? frontPointerY : 0,
-                }}
-              >
-                <DeviceFrame
-                  src="/images/screenshots/themes/classic-tracks.png"
-                  alt="Native Sound Home Library Screen"
-                  priority
-                  bezelVariant="elevated"
-                  sizes="(max-width: 375px) 155px, (max-width: 640px) 185px, 260px"
-                />
+            {/* Front Upright Phone: Outer Layout Position -> Middle Scroll Parallax -> Inner Entrance/Ambient */}
+            <div className="relative z-20 -ml-[136px] w-[154px] -translate-x-6 -translate-y-2 xs:-ml-[160px] xs:w-[182px] xs:-translate-x-8 sm:-ml-[210px] sm:w-[236px] sm:-translate-x-16 xl:-ml-[232px] xl:w-[260px] xl:-translate-x-20">
+              <motion.div style={{ y: frontScrollY }}>
+                <motion.div
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 0, y: 24 }
+                  }
+                  animate={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : !hasFinePointer
+                      ? { opacity: 1, y: [0, 5, 0] }
+                      : { opacity: 1, y: 0 }
+                  }
+                  transition={
+                    !hasFinePointer && !prefersReducedMotion
+                      ? {
+                          opacity: { duration: 0.6, delay: 0.08 },
+                          y: {
+                            duration: 5.4,
+                            delay: 0.85,
+                            repeat: Infinity,
+                            ease: "easeInOut",
+                          },
+                        }
+                      : {
+                          duration: 0.65,
+                          delay: 0.1,
+                          ease: [0.16, 1, 0.3, 1],
+                        }
+                  }
+                >
+                  <motion.div
+                    style={
+                      hasFinePointer && !prefersReducedMotion
+                        ? { x: frontPointerX, y: frontPointerY }
+                        : undefined
+                    }
+                  >
+                    <DeviceFrame
+                      src="/images/screenshots/themes/classic-tracks.png"
+                      alt="Native Sound Home Library Screen"
+                      priority
+                      bezelVariant="elevated"
+                      sizes="(max-width: 375px) 155px, (max-width: 640px) 185px, 260px"
+                    />
+                  </motion.div>
+                </motion.div>
               </motion.div>
-            </motion.div>
+            </div>
           </div>
 
           {/* Bottom Stage Metadata Bar */}
@@ -232,9 +303,16 @@ export function HeroSection() {
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-section-sm">
           {/* Top Editorial Pitch Block */}
           <motion.div
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            initial={
+              prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18 }
+            }
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{
+              duration: 0.55,
+              delay: 0.12,
+              ease: [0.22, 1, 0.36, 1],
+            }}
             className="flex flex-col gap-gutter-lg pt-gutter-xs lg:pt-gutter-xl"
           >
             <span className="font-mono text-mono-sm uppercase text-on-surface-inverted-variant">
@@ -253,9 +331,16 @@ export function HeroSection() {
 
           {/* Bottom Action & Repository Block */}
           <motion.div
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            initial={
+              prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18 }
+            }
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{
+              duration: 0.55,
+              delay: 0.2,
+              ease: [0.22, 1, 0.36, 1],
+            }}
             className="flex flex-col gap-gutter-lg"
           >
             {/* Primary CTA -> /download */}

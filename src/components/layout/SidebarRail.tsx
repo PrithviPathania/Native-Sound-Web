@@ -199,8 +199,30 @@ export function SidebarRail() {
           })}
         </nav>
 
-        {/* Right: Current Section Indicator + Sheet Drawer Trigger */}
-        <div className="flex items-center gap-2 md:hidden">
+        {/* Right: Live Monochrome EQ Glyph + Current Section Indicator + Sheet Drawer Trigger */}
+        <div className="flex items-center gap-2.5 md:hidden">
+          <div
+            aria-hidden="true"
+            className="flex h-5 items-end gap-[2px] pb-0.5"
+          >
+            <span
+              className="eq-bar h-2.5 w-[2px] rounded-full bg-on-surface-variant"
+              style={{ animationDelay: "0ms" }}
+            />
+            <span
+              className="eq-bar h-4 w-[2px] rounded-full bg-on-surface"
+              style={{ animationDelay: "220ms" }}
+            />
+            <span
+              className="eq-bar h-2 w-[2px] rounded-full bg-on-surface-variant"
+              style={{ animationDelay: "440ms" }}
+            />
+            <span
+              className="eq-bar h-3.5 w-[2px] rounded-full bg-on-surface-variant"
+              style={{ animationDelay: "660ms" }}
+            />
+          </div>
+
           <span className="hidden xs:inline-flex items-center rounded-sm border border-outline px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">
             {activeId}
           </span>
